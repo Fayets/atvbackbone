@@ -1,0 +1,8 @@
+__pycache__
+*.pyc
+.venv
+venv
+.env
+database.sqlite
+uploads/role_documents/*
+!uploads/role_documents/.gitkeep

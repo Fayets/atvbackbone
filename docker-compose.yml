@@ -1,0 +1,20 @@
+services:
+  backend:
+    build: ./backend
+    container_name: atv-backbone-backend
+    environment:
+      PYTHONUNBUFFERED: "1"
+    env_file:
+      - ./backend/.env
+    ports:
+      - "8006:8000"
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    container_name: atv-backbone-frontend
+    ports:
+      - "8086:80"
+    depends_on:
+      - backend
+    restart: unless-stopped
