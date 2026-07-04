@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import Topbar from '../components/admin/Topbar'
+import MonthPeriodSelector from '../components/admin/MonthPeriodSelector'
 import ClaudeHtmlOutput from '../components/admin/ClaudeHtmlOutput'
 import ConclusionsGeneratingLoader from '../components/admin/ConclusionsGeneratingLoader'
 import { queryClaudeTeamStream } from '../api/claudeApi'
@@ -9,28 +10,8 @@ import { useClaudePromptPreset } from '../hooks/useClaudePromptPreset'
 import { useStreamingReportBuild } from '../hooks/useStreamingReportBuild'
 import { cleanClaudeHtml } from '../utils/cleanClaudeHtml'
 import { sanitizeReportHtml } from '../utils/sanitizeReportHtml'
-import { getCurrentFormPeriod } from '../utils/formPeriod'
+import { clampMonthPeriod, getMonthPeriodLabel } from '../utils/formPeriod'
 import '../components/admin/admin.css'
-
-const MONTH_NAMES = [
-  'Enero',
-  'Febrero',
-  'Marzo',
-  'Abril',
-  'Mayo',
-  'Junio',
-  'Julio',
-  'Agosto',
-  'Septiembre',
-  'Octubre',
-  'Noviembre',
-  'Diciembre',
-]
-
-function periodLabel(month, year) {
-  const name = MONTH_NAMES[month - 1] ?? String(month)
-  return `${name} ${year}`
-}
 
 export default function ConclusionsPage({
   onMenuClick,
@@ -39,17 +20,28 @@ export default function ConclusionsPage({
   onBack,
   initialStep = 'setup',
   viewReportId = null,
+  period,
+  onPeriodChange,
 }) {
-  const defaultPeriod = getCurrentFormPeriod()
   const abortRef = useRef(null)
   const buildEndRef = useRef(null)
+
+  const [reportPeriod, setReportPeriod] = useState(() => clampMonthPeriod(period))
+
+  useEffect(() => {
+    setReportPeriod(clampMonthPeriod(period))
+  }, [period.month, period.year])
+
+  function handleReportPeriodChange(next) {
+    const clamped = clampMonthPeriod(next)
+    setReportPeriod(clamped)
+    onPeriodChange(clamped)
+  }
 
   const [step, setStep] = useState(initialStep)
   const [config, setConfig] = useState({
     reportType: 'monthly',
-    weekNumber: defaultPeriod.week_number,
-    month: defaultPeriod.month,
-    year: defaultPeriod.year,
+    weekNumber: 1,
   })
 
   const [connected, setConnected] = useState(null)
@@ -156,8 +148,8 @@ export default function ConclusionsPage({
       week_number: config.reportType === 'weekly' ? config.weekNumber : null,
       include_submissions: true,
       include_role_docs: false,
-      month: config.month,
-      year: config.year,
+      month: reportPeriod.month,
+      year: reportPeriod.year,
       max_tokens: 10_240,
     }
 
@@ -183,8 +175,8 @@ export default function ConclusionsPage({
       const report = await createClaudeReport({
         report_type: config.reportType,
         week_number: config.reportType === 'weekly' ? config.weekNumber : null,
-        month: config.month,
-        year: config.year,
+        month: reportPeriod.month,
+        year: reportPeriod.year,
         html_content: generatedHtml,
         model: result.model,
         input_tokens: result.input_tokens,
@@ -246,9 +238,18 @@ export default function ConclusionsPage({
         showAddMember={false}
       />
       <main className="admin__content conclusions-page">
-        <div className="conclusions-page__inner">
+        <div
+          className={`conclusions-page__inner${
+            showReport ? ' conclusions-page__inner--wide' : ''
+          }`}
+        >
           <div className="conclusions-panel__toolbar">
-            <button type="button" className="admin-btn admin-btn--ghost" onClick={onBack} disabled={loading}>
+            <button
+              type="button"
+              className="admin-btn admin-btn--ghost"
+              onClick={onBack}
+              disabled={loading}
+            >
               ← Volver al dashboard
             </button>
           </div>
@@ -260,8 +261,8 @@ export default function ConclusionsPage({
                 Generar conclusiones
               </h1>
               <p className="conclusions-panel__lead">
-                Elegí el tipo de reporte y el período ({periodLabel(config.month, config.year)}). Se
-                usan los prompts guardados en Configuración.
+                Elegí el tipo de reporte, el período y la semana si corresponde. Se usan los PDFs
+                subidos y los prompts guardados en Configuración.
               </p>
 
               {connected === false ? (
@@ -283,7 +284,7 @@ export default function ConclusionsPage({
                         setConfig((c) => ({
                           ...c,
                           reportType: 'weekly',
-                          weekNumber: c.weekNumber || defaultPeriod.week_number,
+                          weekNumber: c.weekNumber || 1,
                         }))
                       }
                     />
@@ -302,6 +303,15 @@ export default function ConclusionsPage({
                     <span className="conclusions-setup__type-hint">Todo el mes, las cuatro semanas</span>
                   </label>
                 </div>
+              </fieldset>
+
+              <fieldset className="conclusions-setup__fieldset">
+                <legend className="conclusions-setup__legend">Período del reporte</legend>
+                <MonthPeriodSelector value={reportPeriod} onChange={handleReportPeriodChange} />
+                <p className="conclusions-setup__period-hint">
+                  PDFs de {getMonthPeriodLabel(reportPeriod.month, reportPeriod.year)} que Claude
+                  incluirá en el análisis.
+                </p>
               </fieldset>
 
               {config.reportType === 'weekly' ? (

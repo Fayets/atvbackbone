@@ -45,6 +45,24 @@ def strip_horizontal_rule_lines(text: str) -> str:
     return "\n".join(lines)
 
 
+def extract_pdf_text(path: Path, limit: int = 12_000) -> str:
+    try:
+        from pypdf import PdfReader
+
+        reader = PdfReader(str(path))
+        parts: list[str] = []
+        for page in reader.pages:
+            page_text = (page.extract_text() or "").strip()
+            if page_text:
+                parts.append(page_text)
+        full = "\n".join(parts).strip()
+        if not full:
+            return "[PDF sin texto extraíble — puede ser escaneado o basado en imágenes.]"
+        return trim_text(full, limit)
+    except Exception:
+        return f"[No se pudo leer el contenido del PDF: {path.name}]"
+
+
 def trim_text(value: str | None, limit: int) -> str:
     s = (value or "").strip()
     if len(s) <= limit:

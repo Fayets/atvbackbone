@@ -6,3 +6,4 @@ python-decouple>=3.8
 pydantic>=2.9.0
 python-multipart>=0.0.9
 anthropic>=0.40.0
+pypdf>=5.0.0

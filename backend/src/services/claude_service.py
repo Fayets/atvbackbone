@@ -2,6 +2,7 @@ import json
 from calendar import monthrange
 from collections.abc import AsyncIterator
 from datetime import datetime
+from pathlib import Path
 from typing import Any
 
 from anthropic import (
@@ -22,6 +23,7 @@ from src.claude_utils import (
     dumps_ndjson,
     estimate_cost_usd,
     extract_message_text,
+    extract_pdf_text,
     read_setting,
     strip_html,
     trim_text,
@@ -35,7 +37,7 @@ from src.models import (
     Member,
     WeeklySubmissionPdf,
 )
-from src.storage import ensure_weekly_submission_pdfs_dir
+from src.storage import ensure_role_documents_dir, resolve_weekly_pdf_path
 from src.schemas.claude import (
     ClaudeAreaPromptItem,
     ClaudeAreaPromptsResponse,
@@ -54,16 +56,21 @@ from src.schemas.claude import (
     ClaudeTestRequest,
 )
 from src.services.settings_service import get_effective_claude_api_key
-from src.storage import ensure_role_documents_dir
+from src.services.weekly_submission_pdf_service import WeeklySubmissionPdfService
 
 MODEL_FALLBACKS = ["claude-opus-4-6", "claude-opus-4-5", "claude-sonnet-4-20250514"]
 
 USER_PROMPT_SETTING_PREFIX = "claude_user_prompt_"
 
+MEMBER_PDF_CHAR_LIMIT = 12_000
+TEAM_WEEKLY_PDF_CHAR_LIMIT = 8_000
+TEAM_MONTHLY_PDF_CHAR_LIMIT = 4_000
+ROLE_DOC_CHAR_LIMIT = 8_000
+
 DEFAULT_USER_PROMPTS: dict[str, str] = {
     "integrante": (
         "Generá un dashboard HTML completo con el análisis de este integrante "
-        "(formularios del mes, pregunta fusible, bloqueos y próximos pasos). "
+        "(PDFs semanales del mes, bloqueos y próximos pasos). "
         "Respondé solo con HTML puro, sin texto previo, sin markdown, sin explicaciones. "
         "El HTML debe empezar directamente con <style> o <div>."
     ),
@@ -104,6 +111,7 @@ TEAM_QUERY_FORMAT_SUFFIX = (
 class ClaudeServices:
     def __init__(self) -> None:
         self._default_model: str = read_setting("ANTHROPIC_MODEL", default="claude-opus-4-7")
+        self._pdf_service = WeeklySubmissionPdfService()
 
     def _get_client(self) -> AsyncAnthropic:
         api_key, _ = get_effective_claude_api_key()
@@ -251,29 +259,38 @@ class ClaudeServices:
         user = f"Analizá el contexto y devolvé insights accionables:\n\n{body.context.strip()}"
         return await self.send_prompt(user_message=user, system=system)
 
+    def _read_file_text(self, path: Path, file_name: str, *, char_limit: int) -> str:
+        if not path.is_file():
+            return f"Archivo no encontrado en disco: {file_name}"
+        if path.suffix.lower() == ".pdf":
+            return extract_pdf_text(path, char_limit)
+        try:
+            raw = path.read_text(encoding="utf-8", errors="replace")
+            return trim_text(strip_html(raw), char_limit)
+        except OSError:
+            return f"No se pudo leer el documento: {file_name}"
+
     def _read_role_doc_text(self, file_url: str, file_name: str) -> str:
         prefix = "/api/files/role-documents/"
         if not file_url.startswith(prefix):
             return f"Documento: {file_name}"
         path = ensure_role_documents_dir() / file_url.removeprefix(prefix)
-        if not path.is_file():
-            return f"Documento no encontrado en disco: {file_name}"
-        if path.suffix.lower() == ".pdf":
-            return f"[PDF — {file_name}. El análisis usa metadatos; el contenido binario no se incluye.]"
-        try:
-            raw = path.read_text(encoding="utf-8", errors="replace")
-            return trim_text(strip_html(raw), 12_000)
-        except OSError:
-            return f"No se pudo leer el documento: {file_name}"
+        return self._read_file_text(path, file_name, char_limit=ROLE_DOC_CHAR_LIMIT)
 
-    def _read_weekly_pdf_text(self, file_url: str, file_name: str) -> str:
-        prefix = "/api/files/weekly-submission-pdfs/"
-        if not file_url.startswith(prefix):
-            return f"[PDF — {file_name}]"
-        path = ensure_weekly_submission_pdfs_dir() / file_url.removeprefix(prefix)
-        if not path.is_file():
-            return f"PDF no encontrado en disco: {file_name}"
-        return self._read_role_doc_text(file_url, file_name)
+    def _read_weekly_pdf_text(self, pdf: WeeklySubmissionPdf, *, char_limit: int) -> str:
+        path = resolve_weekly_pdf_path(
+            member_id=pdf.member.id,
+            week_number=pdf.week_number,
+            month=pdf.month,
+            year=pdf.year,
+            file_url=pdf.file_url,
+        )
+        if path is None:
+            return (
+                f"PDF registrado en el sistema ({pdf.file_name}) pero el archivo no está "
+                f"disponible en el servidor."
+            )
+        return self._read_file_text(path, pdf.file_name, char_limit=char_limit)
 
     def _pdfs_for_member(self, member_id: int, month: int, year: int) -> list[WeeklySubmissionPdf]:
         return [
@@ -288,6 +305,7 @@ class ClaudeServices:
 
     def _compose_member_context(self, body: ClaudeMemberQueryRequest) -> tuple[str, str]:
         month, year = self._resolve_period(body.month, body.year)
+        self._pdf_service.sync_file_urls_for_month(month, year)
 
         with db_session:
             member = Member.get(id=body.member_id)
@@ -303,14 +321,19 @@ class ClaudeServices:
             if body.include_submissions:
                 pdfs = self._pdfs_for_member(member.id, month, year)
                 pdfs.sort(key=lambda pdf: pdf.week_number)
-                lines.append(f"\n## Formularios semanales en PDF ({month}/{year})")
+                lines.append(f"\n## PDFs semanales ({month}/{year})")
                 if not pdfs:
                     lines.append("Sin PDFs subidos este mes.")
                 else:
                     for pdf in pdfs:
                         uploaded = pdf.uploaded_at.strftime("%Y-%m-%d")
                         lines.append(f"\n### Semana {pdf.week_number} · {pdf.file_name} ({uploaded})")
-                        lines.append(self._read_weekly_pdf_text(pdf.file_url, pdf.file_name))
+                        lines.append(
+                            self._read_weekly_pdf_text(
+                                pdf,
+                                char_limit=MEMBER_PDF_CHAR_LIMIT,
+                            )
+                        )
 
             if body.include_role_doc and member.role_document:
                 lines.append("\n## Documento de rol")
@@ -350,6 +373,7 @@ class ClaudeServices:
             )
 
         month, year = self._resolve_period(body.month, body.year)
+        self._pdf_service.sync_file_urls_for_month(month, year)
         weekly = body.report_type == "weekly" and body.week_number
         scope_suffix = (
             f" · semana {body.week_number} (reporte semanal)"
@@ -363,6 +387,19 @@ class ClaudeServices:
                 f"# Equipo ATV Backbone — {month}/{year}{scope_suffix}",
                 f"Integrantes: {len(members)}",
             ]
+
+            inventory: list[str] = []
+            for member in members:
+                pdfs = self._pdfs_for_member(member.id, month, year)
+                if weekly:
+                    pdfs = [pdf for pdf in pdfs if pdf.week_number == body.week_number]
+                if pdfs:
+                    weeks = ", ".join(str(pdf.week_number) for pdf in sorted(pdfs, key=lambda p: p.week_number))
+                    inventory.append(f"- {member.name}: semanas {weeks}")
+                else:
+                    inventory.append(f"- {member.name}: sin PDFs")
+            lines.append("\n## Inventario de PDFs del período")
+            lines.extend(inventory or ["Sin PDFs registrados."])
 
             for member in members:
                 lines.append(f"\n## {member.name} · {member.role}")
@@ -378,10 +415,18 @@ class ClaudeServices:
                     else:
                         lines.append("- Sin PDFs este mes.")
                     continue
+                pdf_char_limit = (
+                    TEAM_WEEKLY_PDF_CHAR_LIMIT if weekly else TEAM_MONTHLY_PDF_CHAR_LIMIT
+                )
                 for pdf in pdfs:
                     uploaded = pdf.uploaded_at.strftime("%Y-%m-%d")
                     lines.append(f"\n### Semana {pdf.week_number} · {pdf.file_name} ({uploaded})")
-                    lines.append(self._read_weekly_pdf_text(pdf.file_url, pdf.file_name))
+                    lines.append(
+                        self._read_weekly_pdf_text(
+                            pdf,
+                            char_limit=pdf_char_limit,
+                        )
+                    )
 
                 if body.include_role_docs and member.role_document:
                     doc = member.role_document
@@ -392,12 +437,14 @@ class ClaudeServices:
         if weekly:
             scope_note = (
                 f"\n\nAlcance: analizá únicamente la semana {body.week_number} "
-                f"de {month}/{year} (datos de esa semana en el contexto)."
+                f"de {month}/{year}. Usá el inventario de PDFs y el texto extraído "
+                "de cada formulario; no asumas datos faltantes si el PDF está listado."
             )
         else:
             scope_note = (
-                f"\n\nAlcance: reporte mensual de {month}/{year} "
-                "(todas las semanas con datos en el contexto)."
+                f"\n\nAlcance: reporte mensual de {month}/{year}. "
+                "Usá el inventario de PDFs y el texto extraído de cada formulario; "
+                "no asumas formularios faltantes si el PDF está listado en el inventario."
             )
         user_message = (
             f"Pregunta del usuario:\n{body.prompt.strip()}{scope_note}\n\n"
@@ -506,7 +553,7 @@ class ClaudeServices:
             yield line
 
     _SYSTEM_BASE = (
-        "Sos un asistente de ATV Backbone (formularios semanales, roles y operaciones del equipo). "
+        "Sos un asistente de ATV Backbone (PDFs semanales de formularios, roles y operaciones del equipo). "
         "Respondé siempre en español. No inventes datos fuera del contexto provisto. "
         "Diseñá dashboards HTML oscuros Backbone · ATV BIZ: Poppins, fondo #0a0a0a, acentos #ff0033, "
         "tarjetas #111, KPIs y badges de severidad."
@@ -514,7 +561,7 @@ class ClaudeServices:
 
     _SYSTEM_AREA = {
         "integrante": (
-            "Enfocá el análisis en un solo integrante: cumplimiento semanal, calidad de respuestas, "
+            "Enfocá el análisis en un solo integrante: cumplimiento semanal según sus PDFs, "
             "bloqueos y próximos pasos concretos para esa persona."
         ),
         "equipo": (

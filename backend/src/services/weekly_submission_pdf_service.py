@@ -12,6 +12,9 @@ from src.storage import (
     ALLOWED_WEEKLY_PDF_EXTENSIONS,
     MAX_WEEKLY_PDF_BYTES,
     ensure_weekly_submission_pdfs_dir,
+    resolve_weekly_pdf_path,
+    weekly_pdf_file_url,
+    weekly_pdf_stored_name,
 )
 
 
@@ -42,15 +45,53 @@ def _to_out(doc: WeeklySubmissionPdf) -> WeeklySubmissionPdfOut:
 
 
 def _delete_file_if_exists(file_url: str) -> None:
-    prefix = "/api/files/weekly-submission-pdfs/"
-    if not file_url.startswith(prefix):
+    if not file_url.startswith("/api/files/weekly-submission-pdfs/"):
         return
-    path = ensure_weekly_submission_pdfs_dir() / file_url.removeprefix(prefix)
+    path = ensure_weekly_submission_pdfs_dir() / weekly_pdf_stored_name(file_url)
     if path.is_file():
         path.unlink()
 
 
+def _sync_doc_file_url(doc: WeeklySubmissionPdf) -> None:
+    path = resolve_weekly_pdf_path(
+        member_id=doc.member.id,
+        week_number=doc.week_number,
+        month=doc.month,
+        year=doc.year,
+        file_url=doc.file_url,
+    )
+    if path is None:
+        return
+    resolved_url = weekly_pdf_file_url(path.name)
+    if doc.file_url != resolved_url:
+        doc.file_url = resolved_url
+
+
 class WeeklySubmissionPdfService:
+    def sync_file_urls_for_month(self, month: int, year: int) -> int:
+        updated = 0
+        with db_session:
+            docs = [
+                doc
+                for doc in list(WeeklySubmissionPdf.select())
+                if doc.month == month and doc.year == year
+            ]
+            for doc in docs:
+                before = doc.file_url
+                _sync_doc_file_url(doc)
+                if doc.file_url != before:
+                    updated += 1
+        return updated
+
+    def sync_all_file_urls(self) -> int:
+        updated = 0
+        with db_session:
+            for doc in list(WeeklySubmissionPdf.select()):
+                before = doc.file_url
+                _sync_doc_file_url(doc)
+                if doc.file_url != before:
+                    updated += 1
+        return updated
     def list_by_month(self, month: int, year: int) -> list[WeeklySubmissionPdfOut]:
         with db_session:
             docs = [
@@ -58,6 +99,8 @@ class WeeklySubmissionPdfService:
                 for doc in list(WeeklySubmissionPdf.select().order_by(WeeklySubmissionPdf.id))
                 if doc.month == month and doc.year == year
             ]
+            for doc in docs:
+                _sync_doc_file_url(doc)
             return [_to_out(doc) for doc in docs]
 
     def get_by_week(
@@ -76,6 +119,7 @@ class WeeklySubmissionPdfService:
             )
             if not doc:
                 raise HTTPException(status_code=404, detail="PDF not found")
+            _sync_doc_file_url(doc)
             return _to_out(doc)
 
     async def upsert_for_week(
@@ -156,5 +200,13 @@ class WeeklySubmissionPdfService:
             )
             if not doc:
                 raise HTTPException(status_code=404, detail="PDF not found")
-            _delete_file_if_exists(doc.file_url)
+            path = resolve_weekly_pdf_path(
+                member_id=member_id,
+                week_number=week_number,
+                month=month,
+                year=year,
+                file_url=doc.file_url,
+            )
+            if path and path.is_file():
+                path.unlink()
             doc.delete()

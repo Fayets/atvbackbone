@@ -981,29 +981,21 @@
 }
 
 .conclusions-page__inner {
-  max-width: 1200px;
+  max-width: 640px;
   margin: 0 auto;
   width: 100%;
   padding-bottom: 24px;
 }
 
-.conclusions-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.conclusions-panel--fill {
-  flex: none;
-  min-height: auto;
-  gap: 12px;
+.conclusions-page__inner--wide {
+  max-width: 1200px;
 }
 
 .conclusions-panel__toolbar {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin: 0 0 32px;
+  margin: 0 0 28px;
   padding: 0 0 20px;
   border-bottom: 1px solid #1f1f1f;
 }
@@ -1014,10 +1006,22 @@
   color: #e8e8e8;
 }
 
-.conclusions-atv .conclusions-panel__toolbar .admin-btn--ghost:hover {
+.conclusions-atv .conclusions-panel__toolbar .admin-btn--ghost:hover:not(:disabled) {
   background: #1a1a1a;
   border-color: #ff0033;
   color: #fff;
+}
+
+.conclusions-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.conclusions-panel--fill {
+  flex: none;
+  min-height: auto;
+  gap: 12px;
 }
 
 .conclusions-build {
@@ -1329,6 +1333,24 @@
   letter-spacing: 0.06em;
 }
 
+.conclusions-setup__period-hint {
+  margin: 10px 0 0;
+  font-size: 13px;
+  color: #666;
+  line-height: 1.45;
+}
+
+.conclusions-atv .month-period-selector__select {
+  background: #141414;
+  border-color: #2a2a2a;
+  color: #fff;
+}
+
+.conclusions-atv .month-period-selector__select:focus {
+  border-color: rgba(255, 0, 51, 0.45);
+  outline: none;
+}
+
 .conclusions-setup__type-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
@@ -1418,6 +1440,12 @@
 .conclusions-setup__week-btn--active:focus-visible {
   outline-color: #ff0033;
   outline-offset: 3px;
+}
+
+@media (max-width: 560px) {
+  .conclusions-atv .admin__content.conclusions-page {
+    padding: 20px 16px 28px;
+  }
 }
 
 .conclusions-page__output {

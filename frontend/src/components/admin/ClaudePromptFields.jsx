@@ -27,7 +27,7 @@ export default function ClaudePromptFields({
       <label className="claude-prompt-fields__label">
         Pregunta / pedido
         <span className="claude-prompt-fields__hint">
-          Lo que Claude debe responder usando el contexto (formularios, docs, etc.).
+          Lo que Claude debe responder usando el contexto (PDFs semanales, docs de rol, etc.).
         </span>
         <textarea
           className="claude-prompt-fields__textarea"

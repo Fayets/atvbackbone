@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { queryClaudeMemberStream, queryClaudeTeamStream } from '../../api/claudeApi'
 import { fetchClaudeConfig } from '../../api/settingsApi'
 import { useClaudePromptPreset } from '../../hooks/useClaudePromptPreset'
-import { getCurrentFormPeriod } from '../../utils/formPeriod'
+import { getMonthPeriodLabel } from '../../utils/formPeriod'
 import ClaudeHtmlOutput from './ClaudeHtmlOutput'
 import ClaudePromptFields from './ClaudePromptFields'
 import './admin.css'
@@ -15,12 +15,14 @@ export default function ClaudeAnalysisModal({
   open,
   mode,
   member,
+  month,
+  year,
   onClose,
   title,
   eyebrow,
   area,
 }) {
-  const period = getCurrentFormPeriod()
+  const periodLabel = getMonthPeriodLabel(month, year)
   const abortRef = useRef(null)
   const [connected, setConnected] = useState(null)
   const [phase, setPhase] = useState('prompt')
@@ -90,8 +92,8 @@ export default function ClaudeAnalysisModal({
       prompt: userPrompt.trim(),
       system_instruction: systemInstruction.trim(),
       include_submissions: true,
-      month: period.month,
-      year: period.year,
+      month,
+      year,
       max_tokens: 16_384,
     }
 
@@ -175,7 +177,7 @@ export default function ClaudeAnalysisModal({
         <h2 className="admin-modal__title">{title}</h2>
         <p className="admin-modal__role">
           {mode === 'member' ? `${member.role} · ` : ''}
-          {period.label}
+          {periodLabel}
         </p>
 
         {connected === false ? (

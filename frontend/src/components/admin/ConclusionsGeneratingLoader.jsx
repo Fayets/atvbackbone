@@ -29,7 +29,7 @@ export default function ConclusionsGeneratingLoader({
       <p className="conclusions-generating__hint">
         {compact
           ? 'El informe se va armando abajo a medida que Claude escribe.'
-          : 'Armando el dashboard con los formularios del período.'}
+          : 'Armando el dashboard con los PDFs del período.'}
       </p>
 
       {compact ? null : (

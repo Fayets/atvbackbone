@@ -146,7 +146,12 @@ export default function AdminPage({ onLogout }) {
                 </div>
               ) : null}
             </main>
-            <ClaudeModal member={claudeMember} onClose={() => setClaudeMember(null)} />
+            <ClaudeModal
+              member={claudeMember}
+              month={selectedPeriod.month}
+              year={selectedPeriod.year}
+              onClose={() => setClaudeMember(null)}
+            />
             <DailyModal member={dailyMember} onClose={() => setDailyMember(null)} />
             <WeekFormModal
               member={weekView?.member}
@@ -169,6 +174,8 @@ export default function AdminPage({ onLogout }) {
             onToggleTheme={toggleTheme}
             initialStep={conclusionsState?.step ?? 'setup'}
             viewReportId={conclusionsState?.reportId ?? null}
+            period={selectedPeriod}
+            onPeriodChange={setSelectedPeriod}
             onBack={() => {
               setConclusionsState(null)
               setActiveNav('dashboard')
