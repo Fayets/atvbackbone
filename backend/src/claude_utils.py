@@ -99,25 +99,5 @@ def estimate_cost_usd(model: str, input_tokens: int, output_tokens: int) -> floa
     ) * output_rate
 
 
-def format_answers_for_context(answers: dict, questions: list) -> str:
-    if not answers:
-        return "Sin respuestas registradas."
-    lines: list[str] = []
-    sorted_q = sorted(questions, key=lambda q: q.order)
-    for q in sorted_q:
-        raw = answers.get(str(q.id), answers.get(q.id))
-        if raw is None:
-            continue
-        label = q.question or q.num
-        if isinstance(raw, dict):
-            detail = " · ".join(f"{k}: {v}" for k, v in raw.items())
-        elif isinstance(raw, list):
-            detail = " · ".join(str(item) for item in raw)
-        else:
-            detail = str(raw)
-        lines.append(f"- {label}: {trim_text(detail, 1200)}")
-    return "\n".join(lines) if lines else "Sin respuestas registradas."
-
-
 def dumps_ndjson(payload: dict) -> str:
     return json.dumps(payload, ensure_ascii=False) + "\n"

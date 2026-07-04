@@ -22,7 +22,6 @@ from src.claude_utils import (
     dumps_ndjson,
     estimate_cost_usd,
     extract_message_text,
-    format_answers_for_context,
     read_setting,
     strip_html,
     trim_text,
@@ -34,8 +33,9 @@ from src.models import (
     ClaudeUsageEvent,
     Daily,
     Member,
-    WeeklySubmission,
+    WeeklySubmissionPdf,
 )
+from src.storage import ensure_weekly_submission_pdfs_dir
 from src.schemas.claude import (
     ClaudeAreaPromptItem,
     ClaudeAreaPromptsResponse,
@@ -266,6 +266,22 @@ class ClaudeServices:
         except OSError:
             return f"No se pudo leer el documento: {file_name}"
 
+    def _read_weekly_pdf_text(self, file_url: str, file_name: str) -> str:
+        prefix = "/api/files/weekly-submission-pdfs/"
+        if not file_url.startswith(prefix):
+            return f"[PDF — {file_name}]"
+        path = ensure_weekly_submission_pdfs_dir() / file_url.removeprefix(prefix)
+        if not path.is_file():
+            return f"PDF no encontrado en disco: {file_name}"
+        return self._read_role_doc_text(file_url, file_name)
+
+    def _pdfs_for_member(self, member_id: int, month: int, year: int) -> list[WeeklySubmissionPdf]:
+        return [
+            pdf
+            for pdf in list(WeeklySubmissionPdf.select())
+            if pdf.member.id == member_id and pdf.month == month and pdf.year == year
+        ]
+
     def _resolve_period(self, month: int | None, year: int | None) -> tuple[int, int]:
         now = datetime.utcnow()
         return month or now.month, year or now.year
@@ -285,23 +301,16 @@ class ClaudeServices:
             ]
 
             if body.include_submissions:
-                submissions = [
-                    s
-                    for s in list(WeeklySubmission.select())
-                    if s.member.id == member.id and s.month == month and s.year == year
-                ]
-                submissions.sort(key=lambda s: s.week_number)
-                lines.append(f"\n## Formularios semanales ({month}/{year})")
-                if not submissions:
-                    lines.append("Sin envíos este mes.")
+                pdfs = self._pdfs_for_member(member.id, month, year)
+                pdfs.sort(key=lambda pdf: pdf.week_number)
+                lines.append(f"\n## Formularios semanales en PDF ({month}/{year})")
+                if not pdfs:
+                    lines.append("Sin PDFs subidos este mes.")
                 else:
-                    for sub in submissions:
-                        questions = list(sub.template.questions)
-                        lines.append(
-                            f"\n### Semana {sub.week_number} "
-                            f"({'fusible OK' if sub.fusible_ok else 'fusible pendiente'})"
-                        )
-                        lines.append(format_answers_for_context(sub.answers, questions))
+                    for pdf in pdfs:
+                        uploaded = pdf.uploaded_at.strftime("%Y-%m-%d")
+                        lines.append(f"\n### Semana {pdf.week_number} · {pdf.file_name} ({uploaded})")
+                        lines.append(self._read_weekly_pdf_text(pdf.file_url, pdf.file_name))
 
             if body.include_role_doc and member.role_document:
                 lines.append("\n## Documento de rol")
@@ -359,24 +368,20 @@ class ClaudeServices:
                 lines.append(f"\n## {member.name} · {member.role}")
                 if not body.include_submissions:
                     continue
-                submissions = [
-                    s
-                    for s in list(WeeklySubmission.select())
-                    if s.member.id == member.id and s.month == month and s.year == year
-                ]
+                pdfs = self._pdfs_for_member(member.id, month, year)
                 if weekly:
-                    submissions = [s for s in submissions if s.week_number == body.week_number]
-                submissions.sort(key=lambda s: s.week_number)
-                if not submissions:
+                    pdfs = [pdf for pdf in pdfs if pdf.week_number == body.week_number]
+                pdfs.sort(key=lambda pdf: pdf.week_number)
+                if not pdfs:
                     if weekly:
-                        lines.append(f"- Sin formulario en la semana {body.week_number}.")
+                        lines.append(f"- Sin PDF en la semana {body.week_number}.")
                     else:
-                        lines.append("- Sin formularios este mes.")
+                        lines.append("- Sin PDFs este mes.")
                     continue
-                for sub in submissions:
-                    questions = list(sub.template.questions)
-                    lines.append(f"\n### Semana {sub.week_number}")
-                    lines.append(format_answers_for_context(sub.answers, questions))
+                for pdf in pdfs:
+                    uploaded = pdf.uploaded_at.strftime("%Y-%m-%d")
+                    lines.append(f"\n### Semana {pdf.week_number} · {pdf.file_name} ({uploaded})")
+                    lines.append(self._read_weekly_pdf_text(pdf.file_url, pdf.file_name))
 
                 if body.include_role_docs and member.role_document:
                     doc = member.role_document

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { fetchFormTemplates, fetchSubmissionsByMonth } from '../api/formsApi'
+import { fetchSubmissionPdfsByMonth } from '../api/submissionPdfsApi'
 import { buildMemberWeekData } from '../utils/buildMemberWeeks'
 
 export function useDashboardMembers(members, period) {
@@ -17,40 +17,20 @@ export function useDashboardMembers(members, period) {
     setStatusLoading(true)
     setStatusError(null)
     try {
-      let submissions = []
-      let questionsByMemberId = {}
-
-      try {
-        submissions = await fetchSubmissionsByMonth(period.month, period.year)
-      } catch (err) {
-        throw new Error(
-          err instanceof Error ? err.message : 'No se pudieron cargar los envíos del mes',
-        )
-      }
-
-      try {
-        const templates = await fetchFormTemplates()
-        questionsByMemberId = Object.fromEntries(
-          templates.map((template) => [template.member_id, template.questions ?? []]),
-        )
-      } catch {
-        /* Sin plantillas: igual mostramos semanas con envío en el dashboard */
-      }
+      const pdfs = await fetchSubmissionPdfsByMonth(period.month, period.year)
 
       setDashboardMembers(
         members.map((member) => {
-          const questions = questionsByMemberId[member.id] ?? []
-          const { weeks, weekSubmissions } = buildMemberWeekData(member.id, submissions)
+          const { weeks, weekPdfs } = buildMemberWeekData(member.id, pdfs)
           return {
             ...member,
             weeks,
-            weekSubmissions,
-            formQuestions: questions,
+            weekPdfs,
           }
         }),
       )
     } catch (err) {
-      setStatusError(err instanceof Error ? err.message : 'No se pudieron cargar los envíos del mes')
+      setStatusError(err instanceof Error ? err.message : 'No se pudieron cargar los PDFs del mes')
       setDashboardMembers(
         members.map((member) => ({
           ...member,

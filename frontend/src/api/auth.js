@@ -8,14 +8,14 @@ export async function getSession() {
   }
 }
 
-export async function login(password) {
+export async function login(username, password) {
   const res = await fetch('/api/auth/login', {
     method: 'POST',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ password }),
+    body: JSON.stringify({ username, password }),
   })
-  if (!res.ok) throw new Error('Contraseña incorrecta')
+  if (!res.ok) throw new Error('Usuario o contraseña incorrectos')
   return res.json()
 }
 

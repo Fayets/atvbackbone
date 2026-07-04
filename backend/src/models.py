@@ -5,6 +5,14 @@ from pony.orm import *
 from src.db import db
 
 
+class AppUser(db.Entity):
+    _table_ = 'app_users'
+    id = PrimaryKey(int, auto=True)
+    username = Required(str, unique=True)
+    password = Required(str)
+    created_at = Required(datetime, default=datetime.utcnow)
+
+
 class Member(db.Entity):
     _table_ = 'members'
     id = PrimaryKey(int, auto=True)
@@ -14,48 +22,21 @@ class Member(db.Entity):
     photo_url = Optional(str)
     created_at = Required(datetime, default=datetime.utcnow)
 
-    form_template = Optional('FormTemplate')
-    submissions = Set('WeeklySubmission')
+    submission_pdfs = Set('WeeklySubmissionPdf')
     dailys = Set('Daily')
     role_document = Optional('RoleDocument')
 
 
-class FormTemplate(db.Entity):
-    _table_ = 'form_templates'
-    id = PrimaryKey(int, auto=True)
-    member = Required(Member, unique=True)
-    title = Required(str)
-    description = Optional(str)
-    created_at = Required(datetime, default=datetime.utcnow)
-    updated_at = Required(datetime, default=datetime.utcnow)
-    questions = Set('FormQuestion')
-    submissions = Set('WeeklySubmission')
-
-
-class FormQuestion(db.Entity):
-    _table_ = 'form_questions'
-    id = PrimaryKey(int, auto=True)
-    template = Required(FormTemplate)
-    num = Required(str)
-    question = Required(str)
-    type = Required(str)
-    options = Optional(Json)
-    fields = Optional(Json)
-    order = Required(int)
-    is_fusible = Required(bool, default=False)
-
-
-class WeeklySubmission(db.Entity):
-    _table_ = 'weekly_submissions'
+class WeeklySubmissionPdf(db.Entity):
+    _table_ = 'weekly_submission_pdfs'
     id = PrimaryKey(int, auto=True)
     member = Required(Member)
-    template = Required(FormTemplate)
     week_number = Required(int)
     month = Required(int)
     year = Required(int)
-    fusible_ok = Required(bool)
-    answers = Required(Json)
-    submitted_at = Required(datetime, default=datetime.utcnow)
+    file_url = Required(str)
+    file_name = Required(str)
+    uploaded_at = Required(datetime, default=datetime.utcnow)
 
     composite_key(member, week_number, month, year)
 

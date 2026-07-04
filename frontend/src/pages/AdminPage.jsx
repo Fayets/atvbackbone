@@ -4,17 +4,17 @@ import Topbar from '../components/admin/Topbar'
 import MemberCard from '../components/admin/MemberCard'
 import ClaudeModal from '../components/admin/ClaudeModal'
 import DailyModal from '../components/admin/DailyModal'
-import WeekSubmissionModal from '../components/admin/WeekSubmissionModal'
+import WeekFormModal from '../components/admin/WeekFormModal'
 import ConclusionsHistoryModal from '../components/admin/ConclusionsHistoryModal'
 import ConclusionsPage from './ConclusionsPage'
 import AddMemberModal from '../components/admin/AddMemberModal'
 import EditMemberModal from '../components/admin/EditMemberModal'
-import FormsPage from './FormsPage'
+import MonthPeriodSelector from '../components/admin/MonthPeriodSelector'
 import DocsPage from './DocsPage'
 import SettingsPage from './SettingsPage'
 import { useMembersContext } from '../context/MembersContext'
 import { useDashboardMembers } from '../hooks/useDashboardMembers'
-import { getCurrentFormPeriod } from '../utils/formPeriod'
+import { getCurrentMonthPeriod } from '../utils/formPeriod'
 import { DataError, DataLoading } from '../components/shared/DataState'
 import '../components/admin/admin.css'
 
@@ -26,15 +26,14 @@ function getInitialTheme() {
 
 export default function AdminPage({ onLogout }) {
   const { members, loading, error, reload } = useMembersContext()
-  const period = getCurrentFormPeriod()
+  const [selectedPeriod, setSelectedPeriod] = useState(() => getCurrentMonthPeriod())
   const {
     members: dashboardMembers,
     statusLoading,
     statusError,
     reloadStatus,
-  } = useDashboardMembers(members, period)
+  } = useDashboardMembers(members, selectedPeriod)
   const [activeNav, setActiveNav] = useState('dashboard')
-  const [formsKey, setFormsKey] = useState(0)
   const [docsKey, setDocsKey] = useState(0)
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [claudeMember, setClaudeMember] = useState(null)
@@ -47,9 +46,8 @@ export default function AdminPage({ onLogout }) {
   const [theme, setTheme] = useState(getInitialTheme)
 
   function handleWeekClick(member, weekNumber) {
-    const submission = member.weekSubmissions?.[weekNumber - 1]
-    if (!submission) return
-    setWeekView({ member, weekNumber, submission })
+    const pdf = member.weekPdfs?.[weekNumber - 1]
+    setWeekView({ member, weekNumber, pdf })
   }
 
   useEffect(() => {
@@ -72,7 +70,6 @@ export default function AdminPage({ onLogout }) {
 
   function handleNavigate(nav) {
     setActiveNav(nav)
-    if (nav === 'forms') setFormsKey((key) => key + 1)
     if (nav === 'docs') setDocsKey((key) => key + 1)
   }
 
@@ -115,6 +112,12 @@ export default function AdminPage({ onLogout }) {
               sectionTitle="Dashboard"
             />
             <main className="admin__content">
+              <div className="admin-dashboard-toolbar">
+                <MonthPeriodSelector value={selectedPeriod} onChange={setSelectedPeriod} />
+                <p className="admin-dashboard-toolbar__hint">
+                  Clic en una semana para subir o ver el PDF del formulario.
+                </p>
+              </div>
               {loading || statusLoading ? (
                 <DataLoading message="Cargando equipo…" />
               ) : null}
@@ -145,16 +148,15 @@ export default function AdminPage({ onLogout }) {
             </main>
             <ClaudeModal member={claudeMember} onClose={() => setClaudeMember(null)} />
             <DailyModal member={dailyMember} onClose={() => setDailyMember(null)} />
-            <WeekSubmissionModal
+            <WeekFormModal
               member={weekView?.member}
               weekNumber={weekView?.weekNumber}
-              month={period.month}
-              year={period.year}
-              submission={weekView?.submission}
-              questions={weekView?.member?.formQuestions}
+              month={selectedPeriod.month}
+              year={selectedPeriod.year}
+              pdf={weekView?.pdf}
               theme={theme}
               onClose={() => setWeekView(null)}
-              onDeleted={reloadStatus}
+              onUpdated={reloadStatus}
             />
           </>
         ) : null}
@@ -171,15 +173,6 @@ export default function AdminPage({ onLogout }) {
               setConclusionsState(null)
               setActiveNav('dashboard')
             }}
-          />
-        ) : null}
-
-        {activeNav === 'forms' ? (
-          <FormsPage
-            key={formsKey}
-            onMenuClick={() => setSidebarOpen(true)}
-            theme={theme}
-            onToggleTheme={toggleTheme}
           />
         ) : null}
 

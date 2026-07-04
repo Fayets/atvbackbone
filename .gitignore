@@ -7,6 +7,8 @@ backend/.venv/
 backend/venv/
 backend/uploads/role_documents/*
 !backend/uploads/role_documents/.gitkeep
+backend/uploads/weekly_submission_pdfs/*
+!backend/uploads/weekly_submission_pdfs/.gitkeep
 
 # Python
 __pycache__/

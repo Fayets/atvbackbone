@@ -12,19 +12,6 @@ function IconDashboard() {
   )
 }
 
-function IconForms() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 14 14" fill="none" aria-hidden="true">
-      <path
-        d="M4 2h6l2 2v8a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z"
-        stroke="currentColor"
-        strokeWidth="1.2"
-      />
-      <path d="M8 2v3h3M5 7h4M5 9.5h4" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
-    </svg>
-  )
-}
-
 function IconDocs() {
   return (
     <svg width="16" height="16" viewBox="0 0 14 14" fill="none" aria-hidden="true">
@@ -101,14 +88,6 @@ export default function Sidebar({
         >
           <IconDashboard />
           Dashboard
-        </button>
-        <button
-          type="button"
-          className={`admin-sidebar__link${activeNav === 'forms' ? ' admin-sidebar__link--active' : ''}`}
-          onClick={() => handleNav('forms')}
-        >
-          <IconForms />
-          Formularios
         </button>
         <button
           type="button"

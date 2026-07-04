@@ -36,7 +36,6 @@ export default function Topbar({
   sectionTitle = 'Dashboard',
   showConclusions = true,
   showAddMember = false,
-  showCreateForm = false,
   showUploadDoc = false,
   onUploadDoc,
 }) {
@@ -69,11 +68,6 @@ export default function Topbar({
         >
           {isDark ? <IconSun /> : <IconMoon />}
         </button>
-        {showCreateForm ? (
-          <button type="button" className="admin-btn admin-btn--ghost forms-topbar__create">
-            + Crear formulario
-          </button>
-        ) : null}
         {showUploadDoc ? (
           <button type="button" className="admin-btn admin-btn--primary" onClick={onUploadDoc}>
             + Subir documento
