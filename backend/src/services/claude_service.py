@@ -107,6 +107,50 @@ TEAM_QUERY_FORMAT_SUFFIX = (
     "cada una. Solo HTML puro, sin markdown."
 )
 
+CREDIT_BALANCE_DETAIL = (
+    "Saldo insuficiente en Anthropic. Cargá créditos en Plans & Billing "
+    "o actualizá la API key en Configuración."
+)
+
+
+def _anthropic_error_text(exc: BaseException) -> str:
+    return (getattr(exc, "message", None) or str(exc) or "").strip()
+
+
+def _is_credit_balance_error(exc: BaseException) -> bool:
+    msg = _anthropic_error_text(exc).lower()
+    return any(
+        token in msg
+        for token in (
+            "credit balance is too low",
+            "too low to access the anthropic api",
+            "purchase credits",
+            "plans & billing",
+            "insufficient credits",
+            "insufficient balance",
+        )
+    )
+
+
+def _http_exception_from_anthropic(exc: BaseException) -> HTTPException:
+    if _is_credit_balance_error(exc):
+        return HTTPException(status_code=402, detail=CREDIT_BALANCE_DETAIL)
+    if isinstance(exc, RateLimitError):
+        return HTTPException(status_code=429, detail="Límite de Anthropic; reintentá más tarde.")
+    if isinstance(exc, (APIConnectionError, APITimeoutError)):
+        return HTTPException(
+            status_code=502,
+            detail="No se pudo conectar con Anthropic o expiró el tiempo de espera.",
+        )
+    if isinstance(exc, APIStatusError):
+        return HTTPException(
+            status_code=getattr(exc, "status_code", None) or 502,
+            detail=_anthropic_error_text(exc) or "Error de Anthropic.",
+        )
+    if isinstance(exc, APIError):
+        return HTTPException(status_code=502, detail=_anthropic_error_text(exc) or "Error al llamar a Anthropic.")
+    return HTTPException(status_code=502, detail=_anthropic_error_text(exc) or "Error al llamar a Anthropic.")
+
 
 class ClaudeServices:
     def __init__(self) -> None:
@@ -163,25 +207,15 @@ class ClaudeServices:
                 message = await client.messages.create(**kwargs)
                 used_model = candidate
                 break
-            except RateLimitError as e:
-                raise HTTPException(status_code=429, detail="Límite de Anthropic; reintentá más tarde.") from e
-            except (APIConnectionError, APITimeoutError) as e:
-                raise HTTPException(
-                    status_code=502,
-                    detail="No se pudo conectar con Anthropic o expiró el tiempo de espera.",
-                ) from e
             except APIStatusError as e:
                 not_found = (getattr(e, "status_code", None) == 404) and (
-                    "model" in (getattr(e, "message", str(e)) or "").lower()
+                    "model" in _anthropic_error_text(e).lower()
                 )
                 if not_found and idx < len(candidates) - 1:
                     continue
-                raise HTTPException(
-                    status_code=getattr(e, "status_code", None) or 502,
-                    detail=getattr(e, "message", str(e)) or "Error de Anthropic.",
-                ) from e
-            except APIError as e:
-                raise HTTPException(status_code=502, detail=str(e) or "Error al llamar a Anthropic.") from e
+                raise _http_exception_from_anthropic(e) from e
+            except (RateLimitError, APIConnectionError, APITimeoutError, APIError) as e:
+                raise _http_exception_from_anthropic(e) from e
 
         if message is None:
             raise HTTPException(status_code=502, detail="No se pudo obtener respuesta de Anthropic.")
@@ -468,7 +502,15 @@ class ClaudeServices:
         system: str,
         max_tokens: int,
     ) -> AsyncIterator[str]:
-        client = self._get_client()
+        # En streaming no levantamos HTTPException: el response ya arrancó con 200
+        # y el browser lo ve como network error. Emitimos un evento NDJSON `error`.
+        try:
+            client = self._get_client()
+        except HTTPException as e:
+            detail = e.detail if isinstance(e.detail, str) else str(e.detail)
+            yield dumps_ndjson({"type": "error", "detail": detail})
+            return
+
         resolved = self._default_model.strip()
         candidates = [resolved, *[m for m in MODEL_FALLBACKS if m != resolved]]
         max_t = clamp_max_tokens_streaming(max_tokens, user_message, system)
@@ -488,28 +530,33 @@ class ClaudeServices:
                     final_msg = await stream.get_final_message()
                 used_model = candidate
                 break
-            except RateLimitError as e:
-                raise HTTPException(status_code=429, detail="Límite de Anthropic; reintentá más tarde.") from e
-            except (APIConnectionError, APITimeoutError) as e:
-                raise HTTPException(
-                    status_code=502,
-                    detail="No se pudo conectar con Anthropic o expiró el tiempo de espera.",
-                ) from e
             except APIStatusError as e:
                 not_found = (getattr(e, "status_code", None) == 404) and (
-                    "model" in (getattr(e, "message", str(e)) or "").lower()
+                    "model" in _anthropic_error_text(e).lower()
                 )
                 if not_found and idx < len(candidates) - 1:
                     continue
-                raise HTTPException(
-                    status_code=getattr(e, "status_code", None) or 502,
-                    detail=getattr(e, "message", str(e)) or "Error de Anthropic.",
-                ) from e
-            except APIError as e:
-                raise HTTPException(status_code=502, detail=str(e) or "Error al llamar a Anthropic.") from e
+                http_exc = _http_exception_from_anthropic(e)
+                detail = http_exc.detail if isinstance(http_exc.detail, str) else str(http_exc.detail)
+                yield dumps_ndjson({"type": "error", "detail": detail})
+                return
+            except (RateLimitError, APIConnectionError, APITimeoutError, APIError) as e:
+                http_exc = _http_exception_from_anthropic(e)
+                detail = http_exc.detail if isinstance(http_exc.detail, str) else str(http_exc.detail)
+                yield dumps_ndjson({"type": "error", "detail": detail})
+                return
+            except Exception as e:
+                yield dumps_ndjson(
+                    {
+                        "type": "error",
+                        "detail": _anthropic_error_text(e) or "Error inesperado al generar con Claude.",
+                    }
+                )
+                return
 
         if final_msg is None:
-            raise HTTPException(status_code=502, detail="No se pudo obtener respuesta de Anthropic.")
+            yield dumps_ndjson({"type": "error", "detail": "No se pudo obtener respuesta de Anthropic."})
+            return
 
         text = self._extract_output_text(final_msg)
         usage = getattr(final_msg, "usage", None)
@@ -535,7 +582,17 @@ class ClaudeServices:
         )
 
     async def iter_member_query_ndjson(self, body: ClaudeMemberQueryRequest) -> AsyncIterator[str]:
-        user_message, system = self._compose_member_context(body)
+        try:
+            user_message, system = self._compose_member_context(body)
+        except HTTPException as e:
+            detail = e.detail if isinstance(e.detail, str) else str(e.detail)
+            yield dumps_ndjson({"type": "error", "detail": detail})
+            return
+        except Exception as e:
+            yield dumps_ndjson(
+                {"type": "error", "detail": str(e) or "Error al armar el contexto del integrante."}
+            )
+            return
         async for line in self._iter_stream_ndjson(
             user_message=user_message,
             system=system,
@@ -544,7 +601,17 @@ class ClaudeServices:
             yield line
 
     async def iter_team_query_ndjson(self, body: ClaudeTeamQueryRequest) -> AsyncIterator[str]:
-        user_message, system = self._compose_team_context(body)
+        try:
+            user_message, system = self._compose_team_context(body)
+        except HTTPException as e:
+            detail = e.detail if isinstance(e.detail, str) else str(e.detail)
+            yield dumps_ndjson({"type": "error", "detail": detail})
+            return
+        except Exception as e:
+            yield dumps_ndjson(
+                {"type": "error", "detail": str(e) or "Error al armar el contexto del equipo."}
+            )
+            return
         async for line in self._iter_stream_ndjson(
             user_message=user_message,
             system=system,

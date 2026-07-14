@@ -21,6 +21,12 @@ export async function readClaudeNdjsonStream(response, { onDelta, signal } = {})
   if (response.status === 429) {
     throw new Error('Límite de uso de Anthropic; reintentá más tarde.')
   }
+  if (response.status === 402) {
+    await parseErrorResponse(
+      response,
+      'Saldo insuficiente en Anthropic. Cargá créditos o actualizá la API key.',
+    )
+  }
   if (!response.ok) {
     await parseErrorResponse(response, 'Error en la consulta a Claude.')
   }
@@ -35,34 +41,48 @@ export async function readClaudeNdjsonStream(response, { onDelta, signal } = {})
   let accumulated = ''
   let donePayload = null
 
-  while (true) {
-    const { value, done } = await reader.read()
-    if (done) break
-    buf += dec.decode(value, { stream: true })
-    const parts = buf.split('\n')
-    buf = parts.pop() ?? ''
-    for (const line of parts) {
-      const s = line.trim()
-      if (!s) continue
-      let ev
-      try {
-        ev = JSON.parse(s)
-      } catch {
-        continue
+  try {
+    while (true) {
+      const { value, done } = await reader.read()
+      if (done) break
+      buf += dec.decode(value, { stream: true })
+      const parts = buf.split('\n')
+      buf = parts.pop() ?? ''
+      for (const line of parts) {
+        const s = line.trim()
+        if (!s) continue
+        let ev
+        try {
+          ev = JSON.parse(s)
+        } catch {
+          continue
+        }
+        if (ev.type === 'delta' && typeof ev.text === 'string') {
+          accumulated += ev.text
+          onDelta?.(ev.text, accumulated)
+        } else if (ev.type === 'done') {
+          donePayload = ev
+        } else if (ev.type === 'error') {
+          throw new Error(ev.detail || 'Error en el stream de Claude.')
+        }
       }
-      if (ev.type === 'delta' && typeof ev.text === 'string') {
-        accumulated += ev.text
-        onDelta?.(ev.text, accumulated)
-      } else if (ev.type === 'done') {
-        donePayload = ev
-      } else if (ev.type === 'error') {
-        throw new Error(ev.detail || 'Error en el stream de Claude.')
+      if (signal?.aborted) {
+        reader.cancel()
+        throw new DOMException('Consulta cancelada', 'AbortError')
       }
     }
-    if (signal?.aborted) {
-      reader.cancel()
-      throw new DOMException('Consulta cancelada', 'AbortError')
+  } catch (err) {
+    if (err?.name === 'AbortError') throw err
+    if (
+      err instanceof Error &&
+      err.message &&
+      !/failed to fetch|networkerror|network error|load failed/i.test(err.message)
+    ) {
+      throw err
     }
+    throw new Error(
+      'Se cortó la respuesta de Claude. Revisá el saldo de Anthropic e intentá de nuevo.',
+    )
   }
 
   const tail = buf.trim()
@@ -72,12 +92,14 @@ export async function readClaudeNdjsonStream(response, { onDelta, signal } = {})
       if (ev.type === 'done') donePayload = ev
       if (ev.type === 'error') throw new Error(ev.detail || 'Error en el stream de Claude.')
     } catch (e) {
-      if (e instanceof Error && e.message.includes('stream')) throw e
+      if (e instanceof Error && (e.message.includes('stream') || e.message.includes('Saldo') || e.message.includes('Error'))) {
+        throw e
+      }
     }
   }
 
   if (!donePayload) {
-    throw new Error('La respuesta de Claude terminó sin evento de cierre.')
+    throw new Error('La respuesta de Claude terminó sin evento de cierre. Revisá el saldo de Anthropic.')
   }
 
   return {
@@ -98,7 +120,14 @@ export function queryClaudeMemberStream(payload, options = {}) {
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
     body: JSON.stringify(payload),
     signal,
-  }).then((res) => readClaudeNdjsonStream(res, { onDelta, signal }))
+  })
+    .catch((err) => {
+      if (err?.name === 'AbortError') throw err
+      throw new Error(
+        'No se pudo conectar con el servidor. Si acabás de generar un reporte, revisá el saldo de Anthropic.',
+      )
+    })
+    .then((res) => readClaudeNdjsonStream(res, { onDelta, signal }))
 }
 
 export function queryClaudeTeamStream(payload, options = {}) {
@@ -109,7 +138,14 @@ export function queryClaudeTeamStream(payload, options = {}) {
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
     body: JSON.stringify(payload),
     signal,
-  }).then((res) => readClaudeNdjsonStream(res, { onDelta, signal }))
+  })
+    .catch((err) => {
+      if (err?.name === 'AbortError') throw err
+      throw new Error(
+        'No se pudo conectar con el servidor. Si acabás de generar un reporte, revisá el saldo de Anthropic.',
+      )
+    })
+    .then((res) => readClaudeNdjsonStream(res, { onDelta, signal }))
 }
 
 export function queryClaudeMember(payload) {
