@@ -74,3 +74,26 @@ class ConclusionOut(BaseModel):
     periodo: Optional[PeriodoOut] = None
     created_at: Optional[datetime] = None
     truncado: bool = False
+
+
+class FormularioIntegranteOut(BaseModel):
+    id: int
+    nombre: str
+    rol: str
+
+
+class FormularioSemanaOut(BaseModel):
+    week: int
+    file_name: str
+    uploaded_at: datetime
+    texto: Optional[str] = None
+    truncado: bool = False
+    chars: int = 0
+    error_extraccion: Optional[str] = None
+
+
+class FormularioOut(BaseModel):
+    integrante: FormularioIntegranteOut
+    periodo: PeriodoOut
+    formularios: list[FormularioSemanaOut]
+    semanas_sin_entregar: list[int]

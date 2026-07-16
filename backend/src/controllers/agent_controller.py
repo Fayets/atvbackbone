@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from src.schemas.agent import (
     ConclusionOut,
     EquipoCumplimientoOut,
+    FormularioOut,
     IntegranteFichaOut,
     IntegranteMatchOut,
 )
@@ -51,6 +52,29 @@ def agent_integrante(
         nombre=nombre,
         month=month,
         year=year,
+    )
+
+
+@router.get(
+    "/formulario",
+    response_model=None,
+    dependencies=[Depends(require_agent_key)],
+)
+def agent_formulario(
+    nombre: Optional[str] = Query(default=None),
+    id: Optional[int] = Query(default=None, ge=1),
+    week: Optional[int] = Query(default=None, ge=1, le=4),
+    month: Optional[int] = Query(default=None, ge=1, le=12),
+    year: Optional[int] = Query(default=None, ge=2020, le=2100),
+    max_chars: int = Query(default=8000, ge=500, le=50_000),
+) -> Union[FormularioOut, list[IntegranteMatchOut]]:
+    return service.get_formulario(
+        member_id=id,
+        nombre=nombre,
+        week=week,
+        month=month,
+        year=year,
+        max_chars=max_chars,
     )
 
 
