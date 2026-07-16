@@ -6,6 +6,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
+from src.controllers.agent_controller import router as agent_router
 from src.controllers.auth_controller import router as auth_router
 from src.controllers.claude_controller import router as claude_router
 from src.controllers.health_controller import router as health_router
@@ -60,6 +61,7 @@ app.mount(
 
 app.include_router(health_router, prefix="/api")
 app.include_router(auth_router)
+app.include_router(agent_router, prefix="/api")
 app.include_router(members_router, prefix="/api/members")
 app.include_router(role_documents_router, prefix="/api/role-documents")
 app.include_router(weekly_submission_pdfs_router, prefix="/api/submission-pdfs")
