@@ -150,7 +150,7 @@ export default function ConclusionsPage({
       include_role_docs: false,
       month: reportPeriod.month,
       year: reportPeriod.year,
-      max_tokens: 10_240,
+      max_tokens: 4_096,
     }
 
     let generatedHtml = ''

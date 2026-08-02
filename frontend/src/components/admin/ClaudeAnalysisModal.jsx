@@ -94,7 +94,7 @@ export default function ClaudeAnalysisModal({
       include_submissions: true,
       month,
       year,
-      max_tokens: 16_384,
+      max_tokens: 4_096,
     }
 
     const runStream =

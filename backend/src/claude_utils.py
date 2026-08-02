@@ -105,8 +105,9 @@ def anthropic_sdk_nonstreaming_output_cap(model: str) -> int:
 def estimate_cost_usd(model: str, input_tokens: int, output_tokens: int) -> float:
     m = (model or "").lower()
     if "haiku" in m:
-        input_rate, output_rate = 0.8, 4.0
-    elif "opus-4-7" in m:
+        # Haiku 4.5: $1 / $5 per MTok
+        input_rate, output_rate = 1.0, 5.0
+    elif "opus-4-7" in m or "opus-5" in m:
         input_rate, output_rate = 5.0, 25.0
     elif "opus" in m:
         input_rate, output_rate = 15.0, 75.0

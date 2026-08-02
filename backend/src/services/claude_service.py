@@ -58,27 +58,26 @@ from src.schemas.claude import (
 from src.services.settings_service import get_effective_claude_api_key
 from src.services.weekly_submission_pdf_service import WeeklySubmissionPdfService
 
-MODEL_FALLBACKS = ["claude-opus-4-6", "claude-opus-4-5", "claude-sonnet-4-20250514"]
+MODEL_FALLBACKS = ["claude-haiku-4-5-20251001", "claude-haiku-4-5", "claude-3-5-haiku-20241022"]
 
 USER_PROMPT_SETTING_PREFIX = "claude_user_prompt_"
 
-MEMBER_PDF_CHAR_LIMIT = 12_000
-TEAM_WEEKLY_PDF_CHAR_LIMIT = 8_000
-TEAM_MONTHLY_PDF_CHAR_LIMIT = 4_000
-ROLE_DOC_CHAR_LIMIT = 8_000
+# Límites bajos de contexto = menos tokens de entrada = informe más barato
+MEMBER_PDF_CHAR_LIMIT = 2_500
+TEAM_WEEKLY_PDF_CHAR_LIMIT = 1_800
+TEAM_MONTHLY_PDF_CHAR_LIMIT = 900
+ROLE_DOC_CHAR_LIMIT = 1_500
+
+DEFAULT_MAX_TOKENS_REPORT = 4_096
 
 DEFAULT_USER_PROMPTS: dict[str, str] = {
     "integrante": (
-        "Generá un dashboard HTML completo con el análisis de este integrante "
-        "(PDFs semanales del mes, bloqueos y próximos pasos). "
-        "Respondé solo con HTML puro, sin texto previo, sin markdown, sin explicaciones. "
-        "El HTML debe empezar directamente con <style> o <div>."
+        "Dashboard HTML compacto del integrante: 3 KPIs, estado, 3 bloqueos, 3 próximos pasos. "
+        "Máximo ~1200 palabras de HTML. Solo HTML puro, sin markdown."
     ),
     "equipo": (
-        "Generá un dashboard HTML operativo Backbone · ATV BIZ (Poppins, fondo #0a0a0a, acento #ff0033). "
-        "Estructura: cabecera, 4 KPIs, grilla de integrantes (una línea de estado por persona, sin listas "
-        "largas), alertas con badge CRÍTICO/ALTO/INFO. Tono de reporte interno para CEO: directo, sin relleno. "
-        "PROHIBIDO: emojis, íconos unicode, viñetas dentro de tarjetas, animaciones CSS, texto genérico de IA. "
+        "Dashboard HTML compacto Backbone · ATV BIZ (#0a0a0a, #ff0033): cabecera, 4 KPIs, "
+        "1 línea por integrante, máx 5 alertas. Sin relleno. Máximo ~1500 palabras de HTML. "
         "Solo HTML puro con clases atv-*."
     ),
 }
@@ -86,25 +85,17 @@ DEFAULT_USER_PROMPTS: dict[str, str] = {
 CLAUDE_AREAS = ("integrante", "equipo")
 
 HTML_OUTPUT_SYSTEM_SUFFIX = """
-FORMATO DE SALIDA OBLIGATORIO:
-Respondé ÚNICAMENTE con HTML puro, listo para renderizar.
-NO uses markdown. NO uses texto plano. NO uses backticks ni ```html.
-El output debe empezar directamente con <style> o <div>.
-Nunca incluyas explicaciones antes o después del HTML.
+FORMATO: solo HTML puro (empezá con <style> o <div>). Sin markdown ni explicaciones.
+Sé breve: priorizá densidad de señal sobre extensión.
 """.strip()
 
 QUERY_FORMAT_SUFFIX = (
-    "\n\nGenerá un dashboard HTML completo. Respondé solo con HTML puro, sin texto previo, "
-    "sin markdown, sin explicaciones. El HTML debe empezar directamente con <style> o <div>."
+    "\n\nRespondé solo con HTML puro y compacto (sin markdown). Empezá con <style> o <div>."
 )
 
 TEAM_QUERY_FORMAT_SUFFIX = (
-    "\n\nDashboard HTML Backbone · ATV BIZ (Poppins, #0a0a0a, clases atv-brand, atv-title, atv-kpis, "
-    "atv-kpi, atv-team, atv-member, atv-alerts, atv-alert, badge-critico, badge-alto, badge-info, "
-    "status-operando, status-atencion, status-critico). "
-    "REGLAS: sin emojis ni símbolos decorativos; sin animaciones ni transiciones CSS; sin párrafos "
-    "motivacionales; cada tarjeta de integrante con máximo 12 palabras de detalle; alertas en una línea "
-    "cada una. Solo HTML puro, sin markdown."
+    "\n\nHTML compacto Backbone (clases atv-*). Sin emojis ni animaciones. "
+    "1 línea por integrante; alertas cortas. Solo HTML puro."
 )
 
 CREDIT_BALANCE_DETAIL = (
@@ -154,7 +145,7 @@ def _http_exception_from_anthropic(exc: BaseException) -> HTTPException:
 
 class ClaudeServices:
     def __init__(self) -> None:
-        self._default_model: str = read_setting("ANTHROPIC_MODEL", default="claude-opus-4-7")
+        self._default_model: str = read_setting("ANTHROPIC_MODEL", default="claude-haiku-4-5")
         self._pdf_service = WeeklySubmissionPdfService()
 
     def _get_client(self) -> AsyncAnthropic:
@@ -259,7 +250,7 @@ class ClaudeServices:
         user_message: str,
         system: str | None = None,
         model: str | None = None,
-        max_tokens: int = 21_333,
+        max_tokens: int = 4_096,
     ) -> ClaudeGenerationResponse:
         message, used_model = await self._messages_create(
             user_message=user_message,
@@ -620,21 +611,13 @@ class ClaudeServices:
             yield line
 
     _SYSTEM_BASE = (
-        "Sos un asistente de ATV Backbone (PDFs semanales de formularios, roles y operaciones del equipo). "
-        "Respondé siempre en español. No inventes datos fuera del contexto provisto. "
-        "Diseñá dashboards HTML oscuros Backbone · ATV BIZ: Poppins, fondo #0a0a0a, acentos #ff0033, "
-        "tarjetas #111, KPIs y badges de severidad."
+        "Asistente ATV Backbone. Español. Solo datos del contexto. "
+        "HTML oscuro Backbone (#0a0a0a, #ff0033). Sé breve."
     )
 
     _SYSTEM_AREA = {
-        "integrante": (
-            "Enfocá el análisis en un solo integrante: cumplimiento semanal según sus PDFs, "
-            "bloqueos y próximos pasos concretos para esa persona."
-        ),
-        "equipo": (
-            "Enfocá el análisis del equipo completo: patrones entre integrantes, riesgos cruzados "
-            "y prioridades para Juan / liderazgo."
-        ),
+        "integrante": "Un integrante: cumplimiento, bloqueos y próximos pasos.",
+        "equipo": "Equipo: patrones, riesgos y prioridades de liderazgo.",
     }
 
     @classmethod

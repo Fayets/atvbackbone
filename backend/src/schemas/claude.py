@@ -9,7 +9,7 @@ class ClaudeTestRequest(BaseModel):
     prompt: str = Field(min_length=1, max_length=200_000)
     system: str | None = Field(default=None, max_length=50_000)
     model: str | None = None
-    max_tokens: int = Field(default=21_333, ge=1, le=21_333)
+    max_tokens: int = Field(default=4_096, ge=1, le=21_333)
 
 
 class ClaudeContextRequest(BaseModel):
@@ -26,7 +26,7 @@ class ClaudeMemberQueryRequest(BaseModel):
     include_dailys: bool = False
     month: int | None = Field(default=None, ge=1, le=12)
     year: int | None = Field(default=None, ge=2020, le=2100)
-    max_tokens: int = Field(default=16_384, ge=1, le=64_000)
+    max_tokens: int = Field(default=4_096, ge=1, le=64_000)
 
 
 ReportType = Literal["weekly", "monthly"]
@@ -42,7 +42,7 @@ class ClaudeTeamQueryRequest(BaseModel):
     include_role_docs: bool = False
     month: int | None = Field(default=None, ge=1, le=12)
     year: int | None = Field(default=None, ge=2020, le=2100)
-    max_tokens: int = Field(default=16_384, ge=1, le=64_000)
+    max_tokens: int = Field(default=4_096, ge=1, le=64_000)
 
 
 class ClaudeGenerationResponse(BaseModel):

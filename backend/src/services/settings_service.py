@@ -41,7 +41,7 @@ def get_effective_claude_api_key() -> tuple[str | None, str]:
 
 
 def _test_anthropic_key(api_key: str) -> tuple[bool, str]:
-    model = read_setting("ANTHROPIC_MODEL", default="claude-opus-4-7")
+    model = read_setting("ANTHROPIC_MODEL", default="claude-haiku-4-5")
     try:
         client = Anthropic(api_key=api_key)
         client.messages.create(
