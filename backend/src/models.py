@@ -22,9 +22,51 @@ class Member(db.Entity):
     photo_url = Optional(str)
     created_at = Required(datetime, default=datetime.utcnow)
 
+    form_template = Optional('FormTemplate')
+    submissions = Set('WeeklySubmission')
     submission_pdfs = Set('WeeklySubmissionPdf')
     dailys = Set('Daily')
     role_document = Optional('RoleDocument')
+
+
+class FormTemplate(db.Entity):
+    _table_ = 'form_templates'
+    id = PrimaryKey(int, auto=True)
+    member = Required(Member, unique=True)
+    title = Required(str)
+    description = Optional(str)
+    created_at = Required(datetime, default=datetime.utcnow)
+    updated_at = Required(datetime, default=datetime.utcnow)
+    questions = Set('FormQuestion')
+    submissions = Set('WeeklySubmission')
+
+
+class FormQuestion(db.Entity):
+    _table_ = 'form_questions'
+    id = PrimaryKey(int, auto=True)
+    template = Required(FormTemplate)
+    num = Required(str)
+    question = Required(str)
+    type = Required(str)
+    options = Optional(Json)
+    fields = Optional(Json)
+    order = Required(int)
+    is_fusible = Required(bool, default=False)
+
+
+class WeeklySubmission(db.Entity):
+    _table_ = 'weekly_submissions'
+    id = PrimaryKey(int, auto=True)
+    member = Required(Member)
+    template = Required(FormTemplate)
+    week_number = Required(int)
+    month = Required(int)
+    year = Required(int)
+    fusible_ok = Required(bool)
+    answers = Required(Json)
+    submitted_at = Required(datetime, default=datetime.utcnow)
+
+    composite_key(member, week_number, month, year)
 
 
 class WeeklySubmissionPdf(db.Entity):

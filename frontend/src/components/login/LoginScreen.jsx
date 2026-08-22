@@ -1,9 +1,10 @@
 import { useState } from 'react'
-import { login } from '../../api/auth'
+import { login, loginMember } from '../../api/auth'
 import AtvLogo from '../shared/AtvLogo'
 import './login.css'
 
-export default function LoginScreen({ onSuccess }) {
+export default function LoginScreen({ mode = 'admin', onSuccess, footer = null }) {
+  const isMember = mode === 'member'
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
@@ -14,10 +15,18 @@ export default function LoginScreen({ onSuccess }) {
     setSubmitting(true)
     setError('')
     try {
-      await login(username, password)
-      onSuccess()
-    } catch {
-      setError('Usuario o contraseña incorrectos.')
+      const result = isMember
+        ? await loginMember(password)
+        : await login(username, password)
+      onSuccess(result)
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : isMember
+            ? 'Contraseña incorrecta.'
+            : 'Usuario o contraseña incorrectos.',
+      )
     } finally {
       setSubmitting(false)
     }
@@ -27,23 +36,27 @@ export default function LoginScreen({ onSuccess }) {
     <div className="atv-auth">
       <div className="atv-auth__inner">
         <AtvLogo className="atv-auth__logo" />
-        <p className="atv-auth__eyebrow">ATV Ecosystem</p>
-        <h1 className="atv-auth__title">Acceso al sistema</h1>
+        <p className="atv-auth__eyebrow">ATV Backbone</p>
+        <h1 className="atv-auth__title">
+          {isMember ? 'Acceso del equipo' : 'Acceso admin'}
+        </h1>
         <div className="atv-auth__line" />
         <form className="atv-auth__form" onSubmit={handleSubmit}>
-          <input
-            type="text"
-            className="atv-auth__input"
-            placeholder="Usuario"
-            value={username}
-            onChange={(e) => {
-              setUsername(e.target.value)
-              if (error) setError('')
-            }}
-            autoComplete="username"
-            autoFocus
-            disabled={submitting}
-          />
+          {!isMember ? (
+            <input
+              type="text"
+              className="atv-auth__input"
+              placeholder="Usuario"
+              value={username}
+              onChange={(e) => {
+                setUsername(e.target.value)
+                if (error) setError('')
+              }}
+              autoComplete="username"
+              autoFocus
+              disabled={submitting}
+            />
+          ) : null}
           <input
             type="password"
             className="atv-auth__input"
@@ -54,6 +67,7 @@ export default function LoginScreen({ onSuccess }) {
               if (error) setError('')
             }}
             autoComplete="current-password"
+            autoFocus={isMember}
             disabled={submitting}
           />
           {error ? <p className="atv-auth__error">{error}</p> : null}
@@ -64,6 +78,7 @@ export default function LoginScreen({ onSuccess }) {
           >
             Ingresar
           </button>
+          {footer ? <div className="atv-auth__footer">{footer}</div> : null}
         </form>
       </div>
     </div>

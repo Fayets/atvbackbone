@@ -4,7 +4,7 @@ import Topbar from '../components/admin/Topbar'
 import MemberCard from '../components/admin/MemberCard'
 import ClaudeModal from '../components/admin/ClaudeModal'
 import DailyModal from '../components/admin/DailyModal'
-import WeekFormModal from '../components/admin/WeekFormModal'
+import WeekSubmissionModal from '../components/admin/WeekSubmissionModal'
 import ConclusionsHistoryModal from '../components/admin/ConclusionsHistoryModal'
 import ConclusionsPage from './ConclusionsPage'
 import AddMemberModal from '../components/admin/AddMemberModal'
@@ -46,8 +46,9 @@ export default function AdminPage({ onLogout }) {
   const [theme, setTheme] = useState(getInitialTheme)
 
   function handleWeekClick(member, weekNumber) {
-    const pdf = member.weekPdfs?.[weekNumber - 1]
-    setWeekView({ member, weekNumber, pdf })
+    const submission = member.weekSubmissions?.[weekNumber - 1]
+    if (!submission) return
+    setWeekView({ member, weekNumber, submission })
   }
 
   useEffect(() => {
@@ -115,7 +116,7 @@ export default function AdminPage({ onLogout }) {
               <div className="admin-dashboard-toolbar">
                 <MonthPeriodSelector value={selectedPeriod} onChange={setSelectedPeriod} />
                 <p className="admin-dashboard-toolbar__hint">
-                  Clic en una semana para subir o ver el PDF del formulario.
+                  Clic en una semana con envío para ver el formulario.
                 </p>
               </div>
               {loading || statusLoading ? (
@@ -153,15 +154,15 @@ export default function AdminPage({ onLogout }) {
               onClose={() => setClaudeMember(null)}
             />
             <DailyModal member={dailyMember} onClose={() => setDailyMember(null)} />
-            <WeekFormModal
+            <WeekSubmissionModal
               member={weekView?.member}
               weekNumber={weekView?.weekNumber}
               month={selectedPeriod.month}
               year={selectedPeriod.year}
-              pdf={weekView?.pdf}
+              submission={weekView?.submission}
+              questions={weekView?.member?.formQuestions}
               theme={theme}
               onClose={() => setWeekView(null)}
-              onUpdated={reloadStatus}
             />
           </>
         ) : null}

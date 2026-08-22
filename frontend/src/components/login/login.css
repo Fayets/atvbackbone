@@ -23,12 +23,32 @@
   overflow-x: hidden;
 }
 
+.atv-auth:has(.atv-auth__grid) {
+  justify-content: flex-start;
+  padding-top: max(28px, env(safe-area-inset-top));
+}
+
+@media (min-width: 640px) {
+  .atv-auth:has(.atv-auth__grid) {
+    justify-content: center;
+    padding-top: max(24px, env(safe-area-inset-top));
+  }
+}
+
 .atv-auth__inner {
   width: 100%;
   max-width: min(420px, 100%);
   display: flex;
   flex-direction: column;
   align-items: center;
+}
+
+.atv-auth__inner--wide {
+  max-width: min(640px, 100%);
+}
+
+.atv-auth__inner--wide .atv-auth__grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 .atv-auth__logo {
@@ -138,6 +158,231 @@
   opacity: 0.82;
 }
 
+.atv-auth__btn--secondary {
+  background: transparent;
+  color: var(--text-dim);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  margin-top: 8px;
+}
+
+.atv-auth__btn--secondary:hover {
+  color: var(--text-muted);
+  border-color: var(--border-hover);
+}
+
+.atv-auth__footer {
+  margin-top: 8px;
+  text-align: center;
+}
+
+.atv-auth__link {
+  font-size: 12px;
+  font-weight: 300;
+  color: var(--text-dim);
+  text-decoration: none;
+  letter-spacing: 0.02em;
+  transition: color 0.15s ease;
+}
+
+.atv-auth__link:hover {
+  color: var(--text-muted);
+}
+
+.atv-auth__grid {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.atv-auth__member-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  min-width: 0;
+  padding: 14px 8px 12px;
+  background: var(--bg-card);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 3px;
+  cursor: pointer;
+  font-family: inherit;
+  color: inherit;
+  transition: border-color 0.15s ease, background 0.15s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.atv-auth__member-card:hover {
+  border-color: var(--border-hover);
+  background: rgba(255, 0, 51, 0.03);
+}
+
+.atv-auth__avatar {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  font-weight: 500;
+  color: #555;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+.atv-auth__avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.atv-auth__avatar--lg {
+  width: 52px;
+  height: 52px;
+  font-size: 14px;
+  margin-bottom: 14px;
+}
+
+.atv-auth__member-name {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--text);
+  text-align: center;
+  line-height: 1.2;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.atv-auth__member-role {
+  margin: 0;
+  font-size: 8px;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  text-align: center;
+  line-height: 1.35;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.atv-auth__confirm-name {
+  margin: 0 0 6px;
+  font-size: 17px;
+  font-weight: 300;
+  color: var(--text);
+  text-align: center;
+}
+
+.atv-auth__confirm-role {
+  margin: 0 0 24px;
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--text-muted);
+  letter-spacing: 0.06em;
+  text-align: center;
+  max-width: 100%;
+  padding: 0 8px;
+}
+
+.atv-auth__actions {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.atv-page {
+  --bg: #0d0d0d;
+  --red: #ff0033;
+  --text: #fff;
+  --text-muted: #888;
+
+  min-height: 100svh;
+  min-height: 100dvh;
+  width: 100%;
+  max-width: 100vw;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg);
+  color: var(--text);
+  padding: max(20px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+    max(20px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  text-align: center;
+  overflow-x: hidden;
+}
+
+.atv-page__inner {
+  width: 100%;
+  max-width: min(420px, 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.atv-page__title {
+  margin: 0 0 8px;
+  font-size: 20px;
+  font-weight: 200;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.atv-page__subtitle {
+  margin: 0 0 28px;
+  font-size: 13px;
+  font-weight: 300;
+  color: var(--text-muted);
+  line-height: 1.45;
+  max-width: 100%;
+  padding: 0 8px;
+}
+
+.atv-page__line {
+  width: 32px;
+  height: 1px;
+  background: var(--red);
+  margin: 0 auto 20px;
+  border: none;
+}
+
+.atv-page__btn {
+  width: 100%;
+  max-width: 280px;
+  min-height: 44px;
+  border: none;
+  cursor: pointer;
+  font-family: var(--font-inter);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  padding: 13px 20px;
+  border-radius: 3px;
+  background: transparent;
+  color: #333;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  transition: opacity 0.15s ease, border-color 0.15s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.atv-page__btn:hover {
+  border-color: rgba(255, 0, 51, 0.35);
+  color: var(--text-muted);
+}
+
+/* —— Tablet —— */
 @media (min-width: 480px) {
   .atv-auth {
     padding-left: max(20px, env(safe-area-inset-left));
@@ -155,7 +400,8 @@
     letter-spacing: 0.45em;
   }
 
-  .atv-auth__title {
+  .atv-auth__title,
+  .atv-page__title {
     font-size: 22px;
   }
 
@@ -163,9 +409,51 @@
     margin-bottom: 28px;
   }
 
-  .atv-auth__btn {
+  .atv-auth__btn,
+  .atv-page__btn {
     font-size: 10px;
     letter-spacing: 0.35em;
+  }
+
+  .atv-auth__grid {
+    gap: 10px;
+    margin-bottom: 20px;
+  }
+
+  .atv-auth__member-card {
+    padding: 18px 10px 14px;
+    gap: 10px;
+  }
+
+  .atv-auth__member-name {
+    font-size: 13px;
+  }
+
+  .atv-auth__member-role {
+    font-size: 9px;
+    letter-spacing: 0.12em;
+  }
+
+  .atv-auth__avatar--lg {
+    width: 56px;
+    height: 56px;
+    margin-bottom: 16px;
+  }
+
+  .atv-auth__confirm-name {
+    font-size: 18px;
+  }
+
+  .atv-auth__confirm-role {
+    margin-bottom: 28px;
+  }
+
+  .atv-page__subtitle {
+    margin-bottom: 32px;
+  }
+
+  .atv-page__line {
+    margin-bottom: 24px;
   }
 }
 
@@ -175,6 +463,7 @@
   }
 }
 
+/* —— Pantallas muy angostas —— */
 @media (max-width: 360px) {
   .atv-auth__btn {
     letter-spacing: 0.14em;

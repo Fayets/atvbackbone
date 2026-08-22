@@ -83,31 +83,42 @@ export default function MemberCard({ member, onClaude, onDaily, onEdit, onWeekCl
         <div className="member-card__weeks">
           {(member.weeks ?? []).map((done, index) => {
             const weekNumber = index + 1
-            const hasPdf = Boolean(member.weekPdfs?.[index])
+            const hasSubmission = Boolean(member.weekSubmissions?.[index])
+            const weekDone = Boolean(done || hasSubmission)
             const className = [
               'member-card__week',
-              hasPdf ? 'member-card__week--done member-card__week--pdf' : '',
-              'member-card__week--clickable',
+              weekDone ? 'member-card__week--done' : '',
+              hasSubmission ? 'member-card__week--clickable' : '',
             ]
               .filter(Boolean)
               .join(' ')
 
-            const title = hasPdf
-              ? `Ver PDF · Semana ${weekNumber}`
-              : `Subir PDF · Semana ${weekNumber}`
+            if (hasSubmission) {
+              return (
+                <button
+                  key={index}
+                  type="button"
+                  className={className}
+                  title={`Ver formulario · Semana ${weekNumber}`}
+                  aria-label={`Ver formulario semana ${weekNumber} de ${member.name}`}
+                  onClick={() => onWeekClick?.(member, weekNumber)}
+                >
+                  <WeekCheckIcon done={weekDone} />
+                  <span className="member-card__week-num font-mono-num">{weekNumber}</span>
+                </button>
+              )
+            }
 
             return (
-              <button
+              <div
                 key={index}
-                type="button"
                 className={className}
-                title={title}
-                aria-label={`${title} de ${member.name}`}
-                onClick={() => onWeekClick?.(member, weekNumber)}
+                title={`Semana ${weekNumber} · sin envío`}
+                aria-hidden="true"
               >
-                <WeekCheckIcon done={hasPdf || done} />
+                <WeekCheckIcon done={false} />
                 <span className="member-card__week-num font-mono-num">{weekNumber}</span>
-              </button>
+              </div>
             )
           })}
         </div>

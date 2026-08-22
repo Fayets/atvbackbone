@@ -1,17 +1,25 @@
 export const WEEKS_IN_MONTH = 4
 
-/** Semanas del mes: estado visual + PDF por casillero (índice 0 = semana 1). */
-export function buildMemberWeekData(memberId, pdfs = []) {
+/**
+ * Semanas del mes: estado visual + envío por casillero (índice 0 = semana 1).
+ * `weeks[i] === true` → verde en el dashboard cuando hay un envío guardado esa semana.
+ */
+export function buildMemberWeekData(memberId, submissions) {
   const weeks = Array(WEEKS_IN_MONTH).fill(false)
-  const weekPdfs = Array(WEEKS_IN_MONTH).fill(null)
+  const weekSubmissions = Array(WEEKS_IN_MONTH).fill(null)
 
-  for (const pdf of pdfs) {
-    if (Number(pdf.member_id) !== Number(memberId)) continue
-    const index = pdf.week_number - 1
+  for (const submission of submissions) {
+    if (submission.member_id !== memberId) continue
+    const index = submission.week_number - 1
     if (index < 0 || index >= WEEKS_IN_MONTH) continue
-    weekPdfs[index] = pdf
+    weekSubmissions[index] = submission
     weeks[index] = true
   }
 
-  return { weeks, weekPdfs }
+  return { weeks, weekSubmissions }
+}
+
+/** [sem1, sem2, sem3, sem4] — true si hay formulario enviado (guardado) esa semana. */
+export function buildMemberWeeks(memberId, submissions) {
+  return buildMemberWeekData(memberId, submissions).weeks
 }
